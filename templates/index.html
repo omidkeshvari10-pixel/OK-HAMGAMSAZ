@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17365d"><title>همگام ساز OK</title>
+<link rel="manifest" href="/static/manifest.json"><link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="shell">
+<header class="top"><div class="logo">OK</div><div><div class="eyebrow">ابزار تخصصی داروخانه</div><h1>همگام ساز OK</h1><p>تطبیق مستقیم فایل HIS با اطلاعات رسمی MDP</p></div><form action="/logout" method="post" style="margin-inline-start:auto"><input type="hidden" name="csrf_token" value="{{csrf_token}}"><button class="tag" type="submit" style="border:0;cursor:pointer">خروج امن</button></form></header>
+<section class="hero"><div class="hero-icon">✦</div><div><h2>گزارش تعهدات، دقیق و خودکار</h2><p>فایل استخراج‌شده از HIS و فایل MDP را انتخاب کن؛ گزارش نهایی به‌صورت خودکار ساخته می‌شود.</p></div></section>
+{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category,message in messages %}<div class="alert {{category}}">{{message}}</div>{% endfor %}{% endif %}{% endwith %}
+<form class="panel" action="/process" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{csrf_token}}">
+<div class="panel-head"><div><span class="step">۰۱</span><h2>انتخاب فایل‌ها</h2></div><span class="muted">فرمت مجاز: XLS / XLSX</span></div>
+<label class="upload" for="his"><span class="upload-icon">＋</span><span class="upload-copy"><b>فایل استخراج‌شده از HIS</b><small>کد ملی = کد ژنریک · کد دارو و قیمت فروش از همین فایل خوانده می‌شوند</small><em id="his-name">برای انتخاب فایل کلیک کن</em></span><input id="his" name="his" type="file" accept=".xls,.xlsx,.xlsm" required></label>
+<label class="upload" for="mdp"><span class="upload-icon">＋</span><span class="upload-copy"><b>فایل رسمی MDP</b><small>فایل اکسل دانلودشده از سامانه بیمه</small><em id="mdp-name">برای انتخاب فایل کلیک کن</em></span><input id="mdp" name="mdp" type="file" accept=".xls,.xlsx,.xlsm" required></label>
+<div class="actions"><a class="secondary" href="{{portal}}" target="_blank" rel="noopener">باز کردن سامانه MDP ↗</a><button class="primary" id="submit" type="submit">ساخت و دریافت گزارش <span>←</span></button></div>
+<div class="privacy"><span>🔒</span> فایل‌ها فقط برای پردازش همین درخواست استفاده می‌شوند و پس از آماده‌شدن پاسخ از فضای موقت سرور پاک می‌شوند.</div>
+</form>
+<section class="panel rules"><div class="panel-head"><div><span class="step">۰۲</span><h2>قواعد تطبیق و گزارش</h2></div></div><div class="rule-grid">
+<div class="rule"><span class="dot blue"></span><div><b>کد ژنریک</b><p>تطبیق دقیق پنج‌رقمی بر اساس ستون «کد ملی» در HIS؛ صفرهای ابتدایی حفظ می‌شوند.</p></div></div>
+<div class="rule"><span class="dot blue"></span><div><b>کد دارو</b><p>کد داروی HIS بدون تغییر در گزارش خروجی نگهداری می‌شود.</p></div></div>
+<div class="rule"><span class="dot yellow"></span><div><b>وضعیت زرد</b><p>قیمت کل تعهد با یارانه بیشتر از قیمت فروش HIS.</p></div></div>
+<div class="rule"><span class="dot red"></span><div><b>وضعیت قرمز</b><p>قیمت کل تعهد با یارانه کمتر از قیمت فروش HIS.</p></div></div>
+<div class="rule"><span class="dot green"></span><div><b>وضعیت سبز</b><p>قیمت کل تعهد و قیمت فروش برابر باشند.</p></div></div>
+<div class="rule"><span class="dot purple"></span><div><b>گروه خاص</b><p>فقط در ردیف قرمز؛ سه برابر قیمت MDP بدون یارانه ارزی.</p></div></div>
+</div></section>
+<footer>همگام ساز OK · برنامه‌نویسی و طراحی توسط دکتر امید کشوری شریف</footer>
+</div>
+<script>
+for (const id of ['his','mdp']) { const input=document.getElementById(id); input.addEventListener('change',()=>{document.getElementById(id+'-name').textContent=input.files[0]?.name||'برای انتخاب فایل کلیک کن';}); }
+document.querySelector('form.panel').addEventListener('submit',()=>{const b=document.getElementById('submit');b.disabled=true;b.innerHTML='در حال پردازش…';});
+if ('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/static/sw.js'));
+</script>
+</body></html>
