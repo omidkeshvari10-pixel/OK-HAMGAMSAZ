@@ -7,6 +7,7 @@
 </head>
 <body>
 <div class="shell">
+<form action="/logout" method="post" style="text-align:left;margin-bottom:12px"><input type="hidden" name="csrf_token" value="{{csrf_token}}"><button class="secondary" type="submit">خروج</button></form>
 <header class="top"><div class="logo">OK</div><div><div class="eyebrow">ابزار تخصصی داروخانه</div><h1>همگام ساز OK</h1><p>تطبیق مستقیم فایل HIS با اطلاعات رسمی MDP</p></div></header>
 <section class="hero"><div class="hero-icon">✦</div><div><h2>گزارش تعهدات، دقیق و خودکار</h2><p>فایل استخراج‌شده از HIS و فایل MDP را انتخاب کن؛ گزارش نهایی به‌صورت خودکار ساخته می‌شود.</p></div></section>
 {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category,message in messages %}<div class="alert {{category}}">{{message}}</div>{% endfor %}{% endif %}{% endwith %}
