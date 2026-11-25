@@ -21,8 +21,47 @@ app.config.update(
     SESSION_COOKIE_SAMESITE='Lax',
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
 )
+LOGIN_PASSWORD = os.environ.get('LOGIN_PASSWORD')
+if not LOGIN_PASSWORD:
+    raise RuntimeError('LOGIN_PASSWORD environment variable is required.')
+
+def logged_in():
+    return session.get('authenticated') is True
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    token = session.get('login_csrf')
+    if not token:
+        token = secrets.token_urlsafe(24)
+        session['login_csrf'] = token
+    if request.method == 'POST':
+        submitted = request.form.get('csrf_token', '')
+        if not hmac.compare_digest(submitted, token):
+            return 'درخواست نامعتبر است؛ صفحه را تازه‌سازی کنید.', 400
+        password = request.form.get('password', '')
+        if hmac.compare_digest(password, LOGIN_PASSWORD):
+            session.clear()
+            session['authenticated'] = True
+            session.permanent = True
+            return redirect(url_for('index'))
+        flash('رمز عبور اشتباه است.', 'error')
+    return render_template('login.html', csrf_token=token)
+
+@app.post('/logout')
+def logout():
+    if not logged_in():
+        return redirect(url_for('login'))
+    token = request.form.get('csrf_token', '')
+    expected = session.get('csrf_token', '')
+    if not expected or not hmac.compare_digest(token, expected):
+        return 'درخواست نامعتبر است؛ صفحه را تازه‌سازی کنید.', 400
+    session.clear()
+    return redirect(url_for('login'))
+
 @app.get('/')
 def index():
+    if not logged_in():
+        return redirect(url_for('login'))
     csrf = session.get('csrf_token')
     if not csrf:
         csrf = secrets.token_urlsafe(24)
@@ -31,6 +70,8 @@ def index():
 
 @app.post('/process')
 def process():
+    if not logged_in():
+        return redirect(url_for('login'))
     token = request.form.get('csrf_token', '')
     expected = session.get('csrf_token', '')
     if not expected or not hmac.compare_digest(token, expected):

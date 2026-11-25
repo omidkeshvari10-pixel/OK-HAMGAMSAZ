@@ -165,6 +165,7 @@ def load_mdp(path):
         rows.append({
             'code': code,
             'values': values,
+            'name': safe_text(cell(r, cols, 'name')),
             'price': num(cell(r, cols, 'price')),
             'total': num(cell(r, cols, 'total')),
         })
@@ -190,6 +191,10 @@ def make_workbook(his_items, mdp_headers, mdp_rows, invalid_his=0):
         'red': PatternFill('solid', fgColor='F4CCCC'),
         'green': PatternFill('solid', fgColor='D9EAD3'),
     }
+    output_rows = []
+    row_col_idx = next((i for i, header in enumerate(mdp_headers)
+                        if compact(header) in (compact('ردیف'), compact('رديف'))), None)
+
     for h in his_items:
         candidates = by_code.get(h['code'], [])
         if not candidates:
@@ -219,11 +224,20 @@ def make_workbook(his_items, mdp_headers, mdp_rows, invalid_his=0):
                 row.extend([None] * (len(mdp_headers) - len(row)))
             row = row[:len(mdp_headers)]
             row.extend([h['drug_code'], clean_num(sale), clean_num(special)])
-            ws.append(row)
-            if color:
-                for c in ws[ws.max_row]:
-                    c.fill = fills[color]
+            # مرتب‌سازی الفبایی انگلیسی بر اساس عنوان دارو؛ مرتب‌سازی پایدار است.
+            sort_name = (m.get('name') or '').strip().casefold()
+            output_rows.append((sort_name, row, color))
             counts['matched_rows'] += 1
+
+    output_rows.sort(key=lambda item: item[0])
+    for sequence, (_, row, color) in enumerate(output_rows, start=1):
+        # شماره ردیف خروجی همیشه از ۱ شروع شده و پیوسته افزایش می‌یابد.
+        if row_col_idx is not None:
+            row[row_col_idx] = sequence
+        ws.append(row)
+        if color:
+            for c in ws[ws.max_row]:
+                c.fill = fills[color]
 
     header_fill = PatternFill('solid', fgColor='17365D')
     header_font = Font(name='Tahoma', bold=True, color='FFFFFF')
