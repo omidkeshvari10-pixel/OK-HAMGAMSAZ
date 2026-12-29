@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"همگام ساز OK برای سامانه MDP","short_name":"همگام ساز OK","version":"2.0.0","description":"تطبیق محلی فایل‌های HIS و MDP و ساخت گزارش اکسل در همان صفحه سامانه.","content_scripts":[{"matches":["https://mdp.ihio.gov.ir/*"],"js":["vendor/xlsx.full.min.js","engine.js","content.js"],"run_at":"document_idle"}]}
