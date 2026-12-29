@@ -1,0 +1,31 @@
+(function(g){"use strict";
+const tr={"ي":"ی","ى":"ی","ك":"ک","ؤ":"و","أ":"ا","إ":"ا","ۀ":"ه","ة":"ه","۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9"};
+function norm(v){if(v==null)return"";return String(v).replace(/[يىكؤأإۀة۰-۹]/g,c=>tr[c]).replace(/[\u200c\u200f\ufeff]/g," ").replace(/\s+/g," ").trim().toLowerCase()}
+function compact(v){return norm(v).replace(/\s/g,"")}
+function code5(v){let s=norm(v).replace(/\.0+$/,"");return /^\d+$/.test(s)&&Number(s)!==0&&s.length<=5?s.padStart(5,"0"):""}
+function num(v){if(v==null||v==="")return null;if(typeof v==="number")return Number.isFinite(v)?v:null;let s=norm(v).replace(/[٬,]/g,"").replace(/٫/g,".").replace(/[^0-9.\-]/g,"");return s?Number(s):null}
+function findHeader(rows,fields,required){for(let ri=0;ri<Math.min(rows.length,50);ri++){let vals=rows[ri].map(compact),found={};for(const [k,aliases] of Object.entries(fields)){for(const a of aliases){let ix=vals.indexOf(compact(a));if(ix>=0){found[k]=ix;break}}}if(required.every(k=>found[k]!=null))return{ri,cols:found}}throw Error("ستون‌های ضروری پیدا نشد: "+required.join("، "))}
+const HF={national_code:["کد ملی","كد ملي","کدملی","كدملی"],drug_code:["کد دارو","كد دارو"],sale:["قیمت فروش","قيمت فروش","قيمت فروش داروخانه"],name:["نام دارو","نام کالا","نام داروخانه"]};
+const MF={row:["ردیف","رديف"],code:["کد ژنریک","کد ژنريک"],name:["عنوان","نام دارو","نام دارو/خدمت"],subsidy:["یارانه ارزی","يارانه ارزي"],org_total:["مبلغ سهم سازمان با احتساب یارانه ارزی","مبلغ سهم سازمان با احتساب يارانه ارزي"],price:["قیمت","قيمت"],total:["قیمت کل مورد در تعهد با احتساب یارانه ارزی","قیمت کل مورد درتعهد با احتساب یارانه ارزی","قيمت کل مورد درتعهد با احتساب يارانه ارزي"],share:["سهم سازمان"],date:["تاریخ اعمال","تاريخ اعمال"]};
+function sheetRows(wb,label){for(const sn of wb.SheetNames){const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});try{return{rows:a,...findHeader(a,label==="HIS"?HF:MF,label==="HIS"?["national_code","drug_code","sale"]:["code","name","subsidy","org_total","price","total","share","date"])}}catch(e){}}throw Error("ساختار فایل "+label+" شناسایی نشد.")}
+function process(hf,mf){const H=XLSX.read(hf,{type:"array",cellDates:true}),M=XLSX.read(mf,{type:"array",cellDates:true});const h=sheetRows(H,"HIS"),m=sheetRows(M,"MDP"),headers=m.rows[m.ri].map(v=>v==null?"":String(v)),by={};let invalid=0,his=[];
+for(const r of h.rows.slice(h.ri+1)){const raw=r[h.cols.national_code],code=code5(raw);if(!code){if(raw!=null&&String(raw).trim())invalid++;continue}his.push({code,drug:r[h.cols.drug_code],sale:num(r[h.cols.sale]),name:r[h.cols.name]||""})}
+if(!his.length)throw Error("هیچ کد ژنریک معتبر پنج‌رقمی در فایل HIS پیدا نشد.");
+for(const r of m.rows.slice(m.ri+1)){const code=code5(r[m.cols.code]);if(!code)continue;(by[code]||(by[code]=[])).push({r,name:String(r[m.cols.name]||""),price:num(r[m.cols.price]),total:num(r[m.cols.total])})}
+const out=[],un=[],counts={matched:0,yellow:0,red:0,green:0,special:0};
+for(const x of his){const cs=by[x.code]||[];if(!cs.length){un.push([x.code,x.drug,x.name,x.sale,"کد ملی در MDP پیدا نشد"]);continue}
+for(const y of cs){let color=null,special=null;if(x.sale!=null&&y.total!=null){if(y.total>x.sale){color="yellow";counts.yellow++}else if(y.total<x.sale){color="red";counts.red++;special=y.price==null?null:y.price*3;if(special!=null)counts.special++}else{color="green";counts.green++}}
+const row=headers.map((_,i)=>y.r[i]??null);row.push(x.drug,x.sale,special);out.push({name:y.name.toLocaleLowerCase("en"),row,color});counts.matched++}}
+out.sort((a,b)=>a.name.localeCompare(b.name,"en"));const rowix=headers.findIndex(x=>["ردیف","رديف"].includes(compact(x)));out.forEach((x,i)=>{if(rowix>=0)x.row[rowix]=i+1});
+const head=headers.concat(["کد دارو","قیمت فروش","گروه خاص"]),aoa=[head,...out.map(x=>x.row)];
+const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=head.map((x,i)=>({wch:i===2?36:i===0?10:16}));ws["!freeze"]={xSplit:0,ySplit:1};ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(0,aoa.length-1),c:head.length-1}})};
+const fills={yellow:"FFFFF2CC",red:"FFF4CCCC",green:"FFD9EAD3"};
+for(let c=0;c<head.length;c++){let a=XLSX.utils.encode_cell({r:0,c});ws[a].s={fill:{patternType:"solid",fgColor:{rgb:"FF17365D"}},font:{bold:true,color:{rgb:"FFFFFFFF"},name:"Tahoma"},alignment:{horizontal:"center",vertical:"center",wrapText:true}}}
+out.forEach((x,i)=>{if(!x.color)return;for(let c=0;c<head.length;c++){let a=XLSX.utils.encode_cell({r:i+1,c});if(ws[a])ws[a].s={fill:{patternType:"solid",fgColor:{rgb:fills[x.color]}},alignment:{horizontal:"center",vertical:"center",wrapText:true}}}});
+ws["!rows"]=[{hpt:38}];ws["!sheetViews"]=[{rightToLeft:true,showGridLines:false}];
+const summary=[["شاخص","مقدار"],["ردیف‌های معتبر HIS",his.length],["ردیف‌های تطبیق‌یافته خروجی",counts.matched],["زرد؛ مبلغ تعهد بیشتر از قیمت فروش",counts.yellow],["قرمز؛ مبلغ تعهد کمتر از قیمت فروش",counts.red],["سبز؛ مبالغ برابر",counts.green],["ردیف‌های گروه خاص",counts.special],["کدهای HIS بدون تطبیق",un.length],["کدهای نامعتبر/غیرقابل‌خواندن HIS",invalid]];
+const sw=XLSX.utils.aoa_to_sheet(summary);sw["!cols"]=[{wch:48},{wch:20}];sw["!sheetViews"]=[{rightToLeft:true,showGridLines:false}];for(let c=0;c<2;c++)sw[XLSX.utils.encode_cell({r:0,c})].s={fill:{patternType:"solid",fgColor:{rgb:"FF17365D"}},font:{bold:true,color:{rgb:"FFFFFFFF"}}};
+const uw=XLSX.utils.aoa_to_sheet([["کد ژنریک (کد ملی HIS)","کد دارو HIS","نام دارو در HIS","قیمت فروش","علت"],...un]);uw["!cols"]=[{wch:23},{wch:18},{wch:36},{wch:18},{wch:32}];uw["!freeze"]={xSplit:0,ySplit:1};uw["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(0,un.length),c:4}})};uw["!sheetViews"]=[{rightToLeft:true,showGridLines:false}];for(let c=0;c<5;c++)uw[XLSX.utils.encode_cell({r:0,c})].s={fill:{patternType:"solid",fgColor:{rgb:"FF17365D"}},font:{bold:true,color:{rgb:"FFFFFFFF"}}};
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"گزارش همگام‌سازی");XLSX.utils.book_append_sheet(wb,sw,"خلاصه گزارش");XLSX.utils.book_append_sheet(wb,uw,"بدون تطبیق");return{wb,counts,unmatched:un.length,his:his.length}}
+g.HamgamLocal={process};
+})(globalThis);
