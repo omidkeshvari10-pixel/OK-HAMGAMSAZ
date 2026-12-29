@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "همگام ساز OK برای سامانه MDP",
+  "short_name": "همگام ساز OK",
+  "version": "1.0.0",
+  "description": "افزودن دسترسی سریع به همگام ساز OK در سامانه MDP و تولید گزارش با موتور نسخه آنلاین.",
+  "content_scripts": [{
+    "matches": ["https://mdp.ihio.gov.ir/*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }]
+}
